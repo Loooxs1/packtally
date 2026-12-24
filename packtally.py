@@ -4,11 +4,12 @@ from collections import Counter
 FIELDS = "item category grams quantity kind"
 
 
-def analyze(rows, limit=None):
+def analyze(rows, limit=None, *, category_csv=False):
     if limit is not None and limit < 0:
         raise ValueError("negative pack limit")
     weights = dict(base=0, consumable=0, worn=0)
     categories = Counter()
+    base_by_category = Counter()
     packed = Counter()
     for row in rows:
         mass, count = int(row["grams"]), int(row["quantity"])
@@ -19,7 +20,14 @@ def analyze(rows, limit=None):
         weights[kind] += total
         if kind != "worn":
             categories[row["category"]] += total
+            if kind == "base":
+                base_by_category[row["category"]] += total
             packed[row["item"]] += total
+    if category_csv:
+        return [
+            (name, base_by_category[name], total - base_by_category[name], total)
+            for name, total in categories.most_common()
+        ]
     pack = weights["base"] + weights["consumable"]
     return dict(base_g=weights["base"], consumable_g=weights["consumable"],
                 worn_g=weights["worn"], pack_g=pack, total_g=sum(weights.values()),
@@ -64,10 +72,14 @@ def main():
     import argparse
     import csv
     import json
+    import sys
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file")
-    parser.add_argument("--json", action="store_true")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true")
+    output.add_argument("--category-csv", action="store_true",
+                        help="write packed grams per category as CSV")
     options(parser)
     args = vars(parser.parse_args())
     path = args.pop("file")
@@ -76,6 +88,11 @@ def main():
         report = analyze(load(path), **args)
     except (OSError, ValueError, csv.Error, OverflowError) as error:
         parser.error(str(error))
+    if args["category_csv"]:
+        writer = csv.writer(sys.stdout, lineterminator="\n")
+        writer.writerow(["category", "base_g", "consumable_g", "total_g"])
+        writer.writerows(report)
+        return
     print(json.dumps(report, indent=2) if as_json else render(report))
 
 
