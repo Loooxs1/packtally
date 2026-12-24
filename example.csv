@@ -1,0 +1,6 @@
+item,category,grams,quantity,kind
+Tent,Shelter,980,1,base
+Pack,Storage,750,1,base
+Water,Hydration,1000,2,consumable
+Shoes,Footwear,620,1,worn
+Stakes,Shelter,12,6,base
