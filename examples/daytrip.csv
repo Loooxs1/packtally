@@ -1,0 +1,5 @@
+item,category,grams,quantity,kind
+Pack,Storage,750,1,base
+Water,Hydration,1000,1,consumable
+Shoes,Footwear,620,1,worn
+Jacket,Clothing,300,1,base
