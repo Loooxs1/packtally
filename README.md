@@ -14,6 +14,24 @@ python packtally.py --help
 
 The sample pack weighs 3,802 g, leaving 198 g under the chosen budget. The six stakes contribute 72 g to Shelter.
 
+## Estimate replacement cost
+
+Use `--prices` with a second CSV that lists unit prices in whole cents.
+
+```sh
+python packtally.py example.csv --prices example-prices.csv
+```
+
+```csv
+item,cents
+Tent,24999
+Pack,17950
+Shoes,12000
+Stakes,350
+```
+
+Item names must match the gear file exactly, including case. Each price is multiplied by the quantity, and worn gear counts too. The sample gear costs 57,049 cents to replace. Water has no price, so it is listed under `missing_prices` and left out of the total. Prices for gear you did not list are ignored. Negative, repeated or fractional prices give an error.
+
 ## Bring your own data
 
 Copy the header exactly and replace the example rows. Use UTF-8 CSV.
