@@ -14,6 +14,18 @@ python packtally.py --help
 
 The sample pack weighs 3,802 g, leaving 198 g under the chosen budget. The six stakes contribute 72 g to Shelter.
 
+## Split gear between hikers
+
+Use `--hikers N` to share the packed gear between N people.
+
+```sh
+python packtally.py example.csv --hikers 2
+```
+
+Everyone starts with an empty pack. Each unit goes to one person and is never split. The result keeps the heaviest load as low as possible. For the sample gear the loads are 1,980 g and 1,822 g. Worn items are left out. With `--limit`, the budget still applies to the whole pack and not to each hiker.
+
+The tool searches for the exact best split, so it only handles small trips. It accepts 1 to 6 hikers and up to 16 packed units. Six stakes count as six units. Larger inputs give an error.
+
 ## Bring your own data
 
 Copy the header exactly and replace the example rows. Use UTF-8 CSV.
