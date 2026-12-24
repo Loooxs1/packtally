@@ -14,6 +14,25 @@ python packtally.py --help
 
 The sample pack weighs 3,802 g, leaving 198 g under the chosen budget. The six stakes contribute 72 g to Shelter.
 
+## Estimate uncertain weights
+
+Use `--estimates` with a CSV of the lowest and highest grams per unit for items you are not sure about.
+
+```sh
+python packtally.py example.csv --limit 4000 --estimates example-estimates.csv
+```
+
+```csv
+item,low_g,high_g
+Tent,950,1010
+Water,900,1100
+Stakes,10,14
+```
+
+The sample pack weighs 3,560 to 4,044 g. The 4,000 g budget is inside that range, so `budget_check` says `uncertain`. It says `fits` if even the highest weight is within the budget and `over` if even the lowest weight is above it. It only appears with `--limit`.
+
+Items not in the file count as exact. The other figures still use the grams in your gear file, which must be within the estimate. Reversed, repeated or unknown estimates give an error.
+
 ## Bring your own data
 
 Copy the header exactly and replace the example rows. Use UTF-8 CSV.
