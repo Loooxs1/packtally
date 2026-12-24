@@ -14,6 +14,25 @@ python packtally.py --help
 
 The sample pack weighs 3,802 g, leaving 198 g under the chosen budget. The six stakes contribute 72 g to Shelter.
 
+## Check container limits
+
+Use `--containers` with a second CSV that says which container each item goes in.
+
+```sh
+python packtally.py example.csv --limit 4000 --containers example-containers.csv
+```
+
+```csv
+item,container,limit_g
+Tent,Main compartment,3000
+Stakes,Main compartment,3000
+Water,Bottle pocket,1800
+```
+
+The sample pack is under its 4,000 g budget, but the bottle pocket is over its own limit by 200 g. Pack is not in the file, so it is listed under `unassigned`.
+
+List each item once. Its full quantity goes in that container. Repeat the same limit on every row for a container. Item names must match the gear file exactly, including case. Repeated items, unknown items, worn items and mismatched limits give an error.
+
 ## Bring your own data
 
 Copy the header exactly and replace the example rows. Use UTF-8 CSV.
