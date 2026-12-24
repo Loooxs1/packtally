@@ -14,6 +14,27 @@ python packtally.py --help
 
 The sample pack weighs 3,802 g, leaving 198 g under the chosen budget. The six stakes contribute 72 g to Shelter.
 
+## Choose upgrades
+
+Use `--upgrades` with a CSV of lighter replacements and `--spend` with a limit in cents. The tool picks the set that saves the most grams.
+
+```sh
+python packtally.py example.csv --upgrades example-upgrades.csv --spend 40000
+```
+
+```csv
+item,replacement,grams,cents
+Tent,Light tent,700,22000
+Tent,Ultralight tent,500,40000
+Pack,Frameless pack,450,15000
+Stakes,Titanium stakes,6,300
+Shoes,Trail runners,500,11000
+```
+
+With 40,000 cents it picks the light tent, frameless pack and titanium stakes. They save 616 g for 38,800 cents. The ultralight tent would use the whole limit and save only 480 g.
+
+Each item gets at most one replacement. Grams and cents are per unit, and every unit of the item is replaced, so six stakes cost six times the price. Worn items can be upgraded too, so the savings are for total weight. If two choices save the same amount, the cheaper one wins. Item names must match the gear file exactly.
+
 ## Bring your own data
 
 Copy the header exactly and replace the example rows. Use UTF-8 CSV.
