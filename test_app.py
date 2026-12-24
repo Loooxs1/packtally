@@ -1,6 +1,8 @@
 import json
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 import unittest
 import packtally as app
 
@@ -33,3 +35,23 @@ class Tests(unittest.TestCase):
     def test_bad_count(self):
         with self.assertRaises(ValueError):
             app.analyze([dict(self.rows[0], quantity="0")])
+
+    def test_counts_cli(self):
+        output = subprocess.check_output(
+            [sys.executable, "packtally.py", "example.csv", "--counts"], text=True)
+        self.assertEqual(output.splitlines()[-1],
+                         "Units at departure: 10 packed (8 base + 2 consumable), 1 worn")
+
+    def test_worn_only_counts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gear.csv"
+            path.write_text("item,category,grams,quantity,kind\n"
+                            "Gloves,Clothing,40,2,worn\n", encoding="utf-8")
+            output = subprocess.check_output(
+                [sys.executable, "packtally.py", str(path), "--counts"], text=True)
+        self.assertIn("0 packed (0 base + 0 consumable), 2 worn", output)
+
+    def test_counts_preserve_json(self):
+        command = [sys.executable, "packtally.py", "example.csv", "--json"]
+        self.assertEqual(subprocess.check_output(command + ["--counts"]),
+                         subprocess.check_output(command))

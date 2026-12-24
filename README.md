@@ -8,11 +8,14 @@ Use Python 3.10 or newer from this folder. No dependencies, accounts or network 
 
 ```sh
 python packtally.py example.csv --limit 4000
+python packtally.py example.csv --counts
 python packtally.py example.csv --json
 python packtally.py --help
 ```
 
 The sample pack weighs 3,802 g, leaving 198 g under the chosen budget. The six stakes contribute 72 g to Shelter.
+
+Use `--counts` to sum quantities by kind. The six stakes count as six units. The sample has 10 packed units (8 base plus 2 consumables carried at departure) and 1 worn unit. This option affects text output only. JSON stays unchanged.
 
 ## Bring your own data
 
