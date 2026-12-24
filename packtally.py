@@ -32,14 +32,37 @@ def options(parser):
     parser.add_argument("--limit", type=int, help="pack budget in grams")
 
 
-def render(report):
+def count_units(rows):
+    counts = Counter()
+    for row in rows:
+        counts[row["kind"]] += int(row["quantity"])
+    return counts
+
+
+def render(report, counts=None, *, shares=False):
     lines = []
     for key, value in report.items():
         if isinstance(value, dict):
             lines.append(key)
-            lines.extend(f"  {k:<24} {v:>7} g" for k, v in value.items())
+            for name, grams in value.items():
+                line = f"  {name:<24} {grams:>7} g"
+                if shares and key == "packed_categories_g" and report["pack_g"]:
+                    line += f" ({grams / report['pack_g']:.1%})"
+                lines.append(line)
+        elif key == "remaining_g":
+            if value is None:
+                continue
+            if value == 0:
+                lines.append("on budget")
+            else:
+                direction = "over" if value < 0 else "under"
+                lines.append(f"{abs(value)} g {direction} budget")
         elif value is not None:
             lines.append(f"{key:<26} {value:>7} g")
+    if counts is not None:
+        base, consumable = counts["base"], counts["consumable"]
+        lines.append(f"Units at departure: {base + consumable} packed "
+                     f"({base} base + {consumable} consumable), {counts['worn']} worn")
     return "\n".join(lines)
 
 
@@ -64,19 +87,38 @@ def main():
     import argparse
     import csv
     import json
+    import sys
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--counts", action="store_true",
+                        help="show unit counts at departure in text output")
+    parser.add_argument("--shares", action="store_true",
+                        help="show each packed category's percentage of pack weight in text output")
+    parser.add_argument("--warn-duplicates", action="store_true",
+                        help="warn on stderr about repeated item names, ignoring case and edge spaces")
     options(parser)
     args = vars(parser.parse_args())
     path = args.pop("file")
     as_json = args.pop("json")
+    show_counts = args.pop("counts")
+    shares = args.pop("shares")
+    warn_duplicates = args.pop("warn_duplicates")
     try:
-        report = analyze(load(path), **args)
+        rows = load(path)
+        report = analyze(rows, **args)
     except (OSError, ValueError, csv.Error, OverflowError) as error:
         parser.error(str(error))
-    print(json.dumps(report, indent=2) if as_json else render(report))
+    if warn_duplicates:
+        names = Counter(row["item"].strip().casefold() for row in rows)
+        for name, occurrences in names.items():
+            if occurrences > 1:
+                print(f"warning: duplicate item {name!r}", file=sys.stderr)
+    if as_json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(render(report, count_units(rows) if show_counts else None, shares=shares))
 
 
 if __name__ == "__main__":

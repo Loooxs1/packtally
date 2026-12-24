@@ -1,6 +1,8 @@
 import json
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 import unittest
 import packtally as app
 
@@ -33,3 +35,99 @@ class Tests(unittest.TestCase):
     def test_bad_count(self):
         with self.assertRaises(ValueError):
             app.analyze([dict(self.rows[0], quantity="0")])
+
+    def test_counts_cli(self):
+        output = subprocess.check_output(
+            [sys.executable, "packtally.py", "example.csv", "--counts"], text=True)
+        self.assertEqual(output.splitlines()[-1],
+                         "Units at departure: 10 packed (8 base + 2 consumable), 1 worn")
+
+    def test_worn_only_counts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gear.csv"
+            path.write_text("item,category,grams,quantity,kind\n"
+                            "Gloves,Clothing,40,2,worn\n", encoding="utf-8")
+            output = subprocess.check_output(
+                [sys.executable, "packtally.py", str(path), "--counts"], text=True)
+        self.assertIn("0 packed (0 base + 0 consumable), 2 worn", output)
+
+    def test_counts_preserve_json(self):
+        command = [sys.executable, "packtally.py", "example.csv", "--json"]
+        self.assertEqual(subprocess.check_output(command + ["--counts"]),
+                         subprocess.check_output(command))
+
+    def run_shares(self, rows):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gear.csv"
+            path.write_text("item,category,grams,quantity,kind\n" + rows, encoding="utf-8")
+            return subprocess.check_output(
+                [sys.executable, "packtally.py", str(path), "--shares"], text=True)
+
+    def test_category_shares_cli(self):
+        output = self.run_shares("Tent,Shelter,100,1,base\n"
+                                 "Water,Hydration,150,2,consumable\n"
+                                 "Boots,Footwear,500,1,worn\n")
+        shares = [line.split() for line in output.splitlines() if "%" in line]
+        self.assertEqual(shares, [["Hydration", "300", "g", "(75.0%)"],
+                                  ["Shelter", "100", "g", "(25.0%)"]])
+
+    def test_zero_pack_has_no_shares(self):
+        for row in ("Boots,Footwear,500,1,worn\n", "Map,Navigation,0,1,base\n"):
+            with self.subTest(row=row):
+                self.assertNotIn("%", self.run_shares(row))
+
+    def test_shares_preserve_json(self):
+        command = [sys.executable, "packtally.py", "example.csv", "--json"]
+        self.assertEqual(subprocess.check_output(command + ["--shares"]),
+                         subprocess.check_output(command))
+
+    def run_items(self, names, *flags):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "items.csv"
+            rows = "".join(f"{name},Gear,10,2,base\n" for name in names)
+            path.write_text("item,category,grams,quantity,kind\n" + rows, encoding="utf-8")
+            return subprocess.run([sys.executable, "packtally.py", str(path), *flags],
+                                  check=True, capture_output=True, text=True)
+
+    def test_duplicate_warning_preserves_json(self):
+        names = ["Tent", " tent ", "TENT"]
+        plain = self.run_items(names, "--json")
+        warned = self.run_items(names, "--json", "--warn-duplicates")
+        self.assertEqual(plain.stderr, "")
+        self.assertEqual(warned.stderr.splitlines(), ["warning: duplicate item 'tent'"])
+        self.assertEqual(warned.stdout, plain.stdout)
+        self.assertEqual(json.loads(warned.stdout)["pack_g"], 60)
+
+    def test_unique_item_with_multiple_units(self):
+        result = self.run_items(["Stakes"], "--warn-duplicates")
+        self.assertEqual(result.stderr, "")
+
+    def test_duplicate_warning_per_casefolded_name(self):
+        result = self.run_items(["Tent", "tent", "Straße", "STRASSE"], "--warn-duplicates")
+        self.assertEqual(result.stderr.splitlines(), ["warning: duplicate item 'tent'",
+                                                      "warning: duplicate item 'strasse'"])
+
+    def test_budget_text(self):
+        for limit, expected in [(3500, "302 g over budget"), (3802, "on budget"),
+                                (4000, "198 g under budget"), (0, "3802 g over budget")]:
+            with self.subTest(limit=limit):
+                output = app.render(app.analyze(self.rows, limit))
+                self.assertIn(expected, output.splitlines())
+                self.assertNotIn("remaining_g", output)
+
+    def test_no_limit_omits_budget(self):
+        output = app.render(self.result)
+        self.assertNotIn("budget", output)
+        self.assertNotIn("remaining_g", output)
+
+    def test_budget_cli_preserves_signed_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gear.csv"
+            path.write_text("item,category,grams,quantity,kind\n"
+                            "Bag,Storage,1901,2,base\n", encoding="utf-8")
+            command = [sys.executable, "packtally.py", str(path), "--limit", "3500"]
+            output = subprocess.check_output(command, text=True)
+            self.assertIn("302 g over budget", output)
+            self.assertNotIn("-302", output)
+            raw = subprocess.check_output(command + ["--json"])
+            self.assertEqual(json.loads(raw)["remaining_g"], -302)
