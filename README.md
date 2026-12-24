@@ -14,6 +14,17 @@ python packtally.py --help
 
 The sample pack weighs 3,802 g, leaving 198 g under the chosen budget. The six stakes contribute 72 g to Shelter.
 
+## Export packed weight by category
+
+```sh
+python packtally.py example.csv --category-csv > categories.csv
+```
+
+The CSV contains `category,base_g,consumable_g,total_g`, heaviest category first.
+Each total includes quantities and excludes worn gear. For example, the tent
+and six stakes produce `Shelter,1052,0,1052`. A list of only worn items
+produces just the header. Choose either `--category-csv` or `--json`.
+
 ## Bring your own data
 
 Copy the header exactly and replace the example rows. Use UTF-8 CSV.

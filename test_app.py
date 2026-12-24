@@ -1,7 +1,10 @@
+import csv
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 import packtally as app
 
 
@@ -33,3 +36,30 @@ class Tests(unittest.TestCase):
     def test_bad_count(self):
         with self.assertRaises(ValueError):
             app.analyze([dict(self.rows[0], quantity="0")])
+
+    def category_csv(self, rows):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "gear.csv"
+            path.write_text("item,category,grams,quantity,kind\n" + rows, encoding="utf-8")
+            raw = subprocess.check_output(
+                [sys.executable, "packtally.py", str(path), "--category-csv"], text=True
+            )
+        return list(csv.reader(raw.splitlines()))
+
+    def test_category_csv(self):
+        result = self.category_csv(
+            'Torch,Tools,30,1,base\n'
+            'Mug,"Food, drink",50,2,base\n'
+            'Tea,"Food, drink",5,3,consumable\n'
+            'Watch,Tools,60,1,worn\n'
+            'Boots,Footwear,700,1,worn\n'
+        )
+        self.assertEqual(result, [
+            ["category", "base_g", "consumable_g", "total_g"],
+            ["Food, drink", "100", "15", "115"],
+            ["Tools", "30", "0", "30"],
+        ])
+
+    def test_category_csv_only_worn(self):
+        self.assertEqual(self.category_csv("Boots,Footwear,700,1,worn\n"),
+                         [["category", "base_g", "consumable_g", "total_g"]])
